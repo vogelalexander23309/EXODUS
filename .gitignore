@@ -1,0 +1,5 @@
+EXTRA/setup.msi
+EXTRA/setup.wixpdb
+EXTRA/msi_stage/
+EXTRA/msi_temp/
+
