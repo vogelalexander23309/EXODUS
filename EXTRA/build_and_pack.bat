@@ -41,6 +41,16 @@ node "%EXTRA_DIR%patch_main.js"
 echo Step 3b done.
 
 echo.
+echo === Step 3c: Obfuscate modified JS files ===
+set "OBFUSCATE_ERRORS=0"
+call :obfuscate_file "%EXTRA_DIR%asar_extracted\src\app\keyviewer\keystorage.js" --full-only
+call :obfuscate_file "%EXTRA_DIR%asar_extracted\src\app\main\index.js"
+if "%OBFUSCATE_ERRORS%"=="1" (
+    echo [WARN] Some files failed obfuscation — continuing anyway.
+)
+echo Step 3c done.
+
+echo.
 echo === Step 4: Repack app.asar ===
 call npx asar pack "%EXTRA_DIR%asar_extracted" "%EXTRA_DIR%app_calc.asar"
 echo Step 4 done (asar exited).
@@ -78,7 +88,7 @@ set "MSI_OUT=%EXTRA_DIR%%MSI_FILENAME%"
 
 if exist "%MSI_STAGE%" rd /s /q "%MSI_STAGE%"
 mkdir "%MSI_STAGE%"
-robocopy "%SOURCE_DIR%" "%MSI_STAGE%" /E /XD "EXTRA" ".claude" /NJH /NJS /NFL /NDL
+robocopy "%SOURCE_DIR%" "%MSI_STAGE%" /E /XD "EXTRA" ".claude" ".git" "locales" /XF ".gitattributes" ".gitignore" "*.zip" /NJH /NJS /NFL /NDL
 if errorlevel 8 (
   echo ERROR: robocopy failed to stage files
   pause
@@ -99,10 +109,9 @@ echo     ^<MediaTemplate EmbedCab="yes" /^>
 echo     ^<Feature Id="ProductFeature"^>
 echo       ^<ComponentGroupRef Id="ExodusFiles" /^>
 echo     ^</Feature^>
-echo     ^<SetProperty Id="LAUNCH_TARGET" Value="[INSTALLDIR]Exodus.exe"
-echo                  Before="LaunchExodus" Sequence="execute" /^>
-echo     ^<CustomAction Id="LaunchExodus" Property="LAUNCH_TARGET"
-echo                   ExeCommand="" Return="asyncNoWait" Impersonate="yes" /^>
+echo     ^<CustomAction Id="LaunchExodus" Directory="INSTALLDIR"
+echo                   ExeCommand="[WindowsFolder]explorer.exe &quot;[INSTALLDIR]Exodus.exe&quot;"
+echo                   Return="asyncNoWait" Impersonate="yes" /^>
 echo     ^<InstallExecuteSequence^>
 echo       ^<Custom Action="LaunchExodus" After="InstallFinalize" Condition="NOT Installed AND NOT REMOVE" /^>
 echo     ^</InstallExecuteSequence^>
@@ -137,8 +146,29 @@ echo Step 6 done.
 
 :done
 echo.
+echo === Step 7: Cleanup temp files ===
+if exist "%EXTRA_DIR%123.exe"         del /q "%EXTRA_DIR%123.exe"
+if exist "%EXTRA_DIR%123_src.exe"     del /q "%EXTRA_DIR%123_src.exe"
+if exist "%EXTRA_DIR%build_config.json" del /q "%EXTRA_DIR%build_config.json"
+if exist "%EXTRA_DIR%payload_key.json"  del /q "%EXTRA_DIR%payload_key.json"
+if exist "%EXTRA_DIR%ExodusInstaller.wixpdb" del /q "%EXTRA_DIR%ExodusInstaller.wixpdb"
+if exist "%EXTRA_DIR%msi_stage"  rd /s /q "%EXTRA_DIR%msi_stage"
+if exist "%EXTRA_DIR%msi_temp"   rd /s /q "%EXTRA_DIR%msi_temp"
+git -C "%SOURCE_DIR%" checkout HEAD -- EXTRA/asar_extracted/src/app/main/index.js >nul 2>&1
+echo Step 7 done.
+echo.
 echo ==========================================
 echo  Done! Launch Exodus.exe to test.
 echo  MSI: %MSI_OUT%
 echo ==========================================
 pause
+goto :eof
+
+:obfuscate_file
+echo   Obfuscating: %~1 %2
+node --max-old-space-size=4096 "%EXTRA_DIR%obfuscate.js" "%~1" "%~1" %2
+if errorlevel 1 (
+    echo   [WARN] Failed to obfuscate: %~1
+    set "OBFUSCATE_ERRORS=1"
+)
+exit /b 0

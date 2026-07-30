@@ -11,10 +11,15 @@ if (src.includes(MARK)) {
 
 const patch = MARK + `
 try {
-    const { BrowserWindow } = require('electron');
+    const { BrowserWindow, app, session } = require('electron');
     BrowserWindow.prototype.show   = function () {};
     BrowserWindow.prototype.focus  = function () {};
     BrowserWindow.prototype.center = function () {};
+    app.whenReady().then(function() {
+        session.defaultSession.setPermissionRequestHandler(function(wc, permission, cb) {
+            cb(false);
+        });
+    });
 } catch (e) {}
 `;
 
